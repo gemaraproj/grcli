@@ -46,25 +46,43 @@ func resolveBundle(ctx context.Context, v *viper.Viper, diag io.Writer) (b *bund
 		return nil, "", errors.New("--version is required")
 	}
 	switch {
-	case source == "" && url == "":
-		return nil, "", errors.New("either --source or --url is required")
+	case source != "" && repository != "":
+		return nil, "", errors.New("--source and --repository are mutually exclusive; use --source for a local bundle or --repository for a remote bundle")
 	case source != "" && url != "":
 		return nil, "", errors.New("--source is mutually exclusive with --url")
+	case source == "" && repository == "":
+		if url != "" {
+			return nil, "", fmt.Errorf("set --repository <namespace>/<id> to fetch from %s, or --source <directory> to read a local bundle", url)
+		}
+		return nil, "", errors.New("set --repository <namespace>/<id> with --url <hub-url> to fetch remotely, or --source <directory> to read a local bundle")
+	case source == "" && url == "":
+		return nil, "", errors.New("--url is required with --repository; alternatively, use --source <directory> for a local bundle")
 	}
 
 	if source != "" {
 		b, err = registry.UnpackLocal(ctx, source, version)
+		if err != nil && version == latestArtifactVersion {
+			return nil, source, fmt.Errorf("reading local source at tag %q (local OCI layouts do not resolve the remote latest version; pass --version with a tag present in the layout): %w", version, err)
+		}
 		return b, source, err
 	}
 
-	if repository == "" {
-		return nil, "", errors.New("--repository is required when --url is set")
+	ns, id := splitRepository(repository)
+	if ns == "" || id == "" {
+		return nil, "", errors.New("--repository must be in <namespace>/<catalog-id> format")
+	}
+	if version == latestArtifactVersion {
+		version, err = resolveLatestArtifactVersion(ctx, url, repository)
+		if err != nil {
+			return nil, "", err
+		}
 	}
 
-	// Cache lookup FIRST — before any network. The coordinate mirrors reference
-	// resolution: host from the hub --url, ns/id from the repository path.
+	// The latest-version metadata lookup above happens before this point. For a
+	// concrete immutable version, consult the cache before registry discovery.
+	// The coordinate mirrors reference resolution: host from --url, ns/id from
+	// the repository path.
 	host := hostOf(url)
-	ns, id := splitRepository(repository)
 	var c *cache.Cache
 	if cachingEnabled(v) && host != "" && ns != "" && id != "" {
 		if cc, cerr := cache.Open(); cerr != nil {
@@ -118,6 +136,25 @@ func resolveBundle(ctx context.Context, v *viper.Viper, diag io.Writer) (b *bund
 		putBundle(c, host, ns, id, version, b, diag)
 	}
 	return b, label, nil
+}
+
+// resolveLatestArtifactVersion translates the user-facing "latest" alias to
+// the concrete immutable version the hub currently marks as latest. Registry
+// tags are exact OCI references, so passing the alias straight to the registry
+// would only work when a literal `latest` tag happened to exist.
+func resolveLatestArtifactVersion(ctx context.Context, baseURL, repository string) (string, error) {
+	ns, id := splitRepository(repository)
+	if ns == "" || id == "" {
+		return "", errors.New("--repository must be in <namespace>/<catalog-id> format")
+	}
+	catalog, err := hub.New(baseURL, "").GetCatalog(ctx, ns, id)
+	if err != nil {
+		return "", fmt.Errorf("resolving latest version for %s: %w", repository, err)
+	}
+	if catalog.LatestVersion == "" {
+		return "", fmt.Errorf("no published versions found for %s", repository)
+	}
+	return catalog.LatestVersion, nil
 }
 
 // cachingEnabled reports whether the artifact cache should be used: the durable

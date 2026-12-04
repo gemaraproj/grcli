@@ -11,6 +11,8 @@ import (
 	"github.com/spf13/viper"
 )
 
+const latestArtifactVersion = "latest"
+
 func newCatCmd(v *viper.Viper) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "cat",
@@ -25,8 +27,9 @@ the bundle.json manifest and any SLSA-shaped provenance are not reachable
 through cat. Use 'grcli unpack' if you want the manifest.
 
 The source can be a local OCI image layout (--source) or a remote registry
-discovered from the hub (--url plus --repository). Exactly one must be set,
-plus --version.
+discovered from the hub (--url plus --repository). Exactly one source must be
+set. Remote reads default to the hub's latest published version; local reads
+use an OCI tag and should pass --version explicitly.
 
 The bundle's artifact prints verbatim. --file <name> must name that
 artifact. Caching behaves exactly as for 'grcli unpack':
@@ -35,12 +38,10 @@ fresh pull. Cache diagnostics go to stderr so stdout stays pipe-clean.
 
 Examples:
   # Print the artifact from a remote registry
-  grcli cat --url https://hub.grc.store \
-    --repository myorg/my-controls --version 1.0.0
+grcli cat --repository myorg/my-controls
 
   # Pipe into yq
-  grcli cat --url https://hub.grc.store \
-    --repository myorg/my-controls --version 1.0.0 | yq '.title'
+grcli cat --repository myorg/my-controls | yq '.title'
 
   # From a local 'publish --dry-run' output, one file out of several
   grcli cat --source ./grcli-out --version 1.0.0 --file controls.yaml`,
@@ -50,10 +51,10 @@ Examples:
 	}
 
 	flags := cmd.Flags()
-	flags.String(flagSource, "", "OCI image layout directory (mutually exclusive with --url)")
+	flags.String(flagSource, "", "OCI image layout directory (mutually exclusive with --url and --repository)")
 	flags.String(flagURL, defaultURL, "grc.store base URL (discovers the registry)")
 	flags.String(flagRepository, "", "repository path within the registry (requires --url)")
-	flags.String(flagVersion, "", "artifact version to print — the metadata.version of the published bundle (required)")
+	flags.String(flagVersion, latestArtifactVersion, "artifact version to print (default: latest published version for remote repositories)")
 	flags.String(flagFile, "", "print the artifact only if it has this file name")
 	flags.Bool(flagNoCache, false, "bypass the local artifact cache for this run; set cache-enabled: false in config to disable it durably")
 
