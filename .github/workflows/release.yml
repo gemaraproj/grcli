@@ -33,6 +33,17 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # Fail before checkout, signing or pushing if the requested tag is not a
+      # plain semver tag. The input is read from env, never inlined in `run`.
+      - name: Validate tag
+        env:
+          VERSION: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'${VERSION}' is not a semver tag (vMAJOR.MINOR.PATCH[-PRERELEASE])"
+            exit 1
+          fi
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # On a manual run, build the requested tag rather than the branch
@@ -67,10 +78,6 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           set -euo pipefail
-          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::'${VERSION}' is not a semver tag (vMAJOR.MINOR.PATCH[-PRERELEASE])"
-            exit 1
-          fi
           ldflags="-s -w -X github.com/gemaraproj/grcli/cmd.version=${VERSION}"
           artifact_type="application/vnd.gemaraproj.grcli.binary"
           platforms="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
