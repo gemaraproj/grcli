@@ -1,7 +1,8 @@
 name: release
 
 # Publish grcli as a public, multi-platform OCI artifact on GHCR, signed
-# keyless with cosign. Triggered by pushing a semver tag (e.g. v0.1.0).
+# keyless with cosign. Triggered by pushing a semver tag (e.g. v0.1.0), or
+# run by hand from the Actions tab to publish a tag that already exists.
 #
 # The published *package* is public, so anyone can `oras pull` the binary
 # with no token. See README "Install or Upgrade".
@@ -12,6 +13,12 @@ name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (e.g. v0.3.0-rc.1)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -28,6 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # On a manual run, build the requested tag rather than the branch
+          # the workflow was started from.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           persist-credentials: false
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -53,10 +63,14 @@ jobs:
       - name: Build binaries, push per-platform artifacts, assemble index
         id: build
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ inputs.tag || github.ref_name }}
           CGO_ENABLED: "0"
         run: |
           set -euo pipefail
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'${VERSION}' is not a semver tag (vMAJOR.MINOR.PATCH[-PRERELEASE])"
+            exit 1
+          fi
           ldflags="-s -w -X github.com/gemaraproj/grcli/cmd.version=${VERSION}"
           artifact_type="application/vnd.gemaraproj.grcli.binary"
           platforms="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64"
@@ -83,13 +97,19 @@ jobs:
           # Platform metadata is carried from each child (set above), so a
           # later `oras pull --platform os/arch` selects the right binary.
           oras manifest index create "${IMAGE}:${VERSION}" "${children[@]}"
-          oras tag "${IMAGE}:${VERSION}" latest
+          # Pre-releases (v1.2.3-rc.1) must not become `latest`, which the
+          # install action uses by default.
+          if [[ "$VERSION" == *-* ]]; then
+            echo "Pre-release ${VERSION}: leaving 'latest' unchanged"
+          else
+            oras tag "${IMAGE}:${VERSION}" latest
+          fi
 
           digest="$(oras resolve "${IMAGE}:${VERSION}")"
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
           echo "Published ${IMAGE}:${VERSION} (${digest})"
 
       # Sign by digest. The signature covers the index, hence every tag
-      # (version and latest) that points at it.
+      # (version and, for releases, latest) that points at it.
       - name: Sign the index (keyless)
         run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
