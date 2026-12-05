@@ -2,6 +2,13 @@ module github.com/gemaraproj/grcli
 
 go 1.26.10
 
+// Retract pre-migration tags while keeping v0.3.0-rc.1 installable.
+retract (
+	[v0.4.0, v0.7.0]
+	v0.3.0
+	[v0.2.1, v0.2.3]
+)
+
 require (
 	github.com/gemaraproj/go-gemara v0.9.2
 	github.com/opencontainers/go-digest v1.0.0
