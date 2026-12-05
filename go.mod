@@ -2,11 +2,12 @@ module github.com/gemaraproj/grcli
 
 go 1.26.10
 
-// Retract pre-migration tags while keeping v0.3.0-rc.1 installable.
+// Tags from an unrelated pre-move history; not builds of this module's main.
 retract (
 	[v0.4.0, v0.7.0]
 	v0.3.0
 	[v0.2.1, v0.2.3]
+	[v0.1.1, v0.1.2]
 )
 
 require (
