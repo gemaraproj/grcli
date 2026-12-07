@@ -31,6 +31,8 @@ env:
 
 jobs:
   release:
+    # Manual runs only from main, so an unreviewed branch can't sign a release.
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       # Fail before checkout, signing or pushing if the requested tag is not a
@@ -71,6 +73,17 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: echo "$GH_TOKEN" | oras login "$REGISTRY" -u "$ACTOR" --password-stdin
 
+      # Published versions are immutable: refuse to rebuild and re-sign a
+      # version that already resolves on GHCR under a new digest.
+      - name: Refuse to overwrite a published version
+        env:
+          VERSION: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if oras resolve "${IMAGE}:${VERSION}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE}:${VERSION} is already published; refusing to overwrite it"
+            exit 1
+          fi
+
       - name: Build binaries, push per-platform artifacts, assemble index
         id: build
         env:
@@ -104,10 +117,10 @@ jobs:
           # Platform metadata is carried from each child (set above), so a
           # later `oras pull --platform os/arch` selects the right binary.
           oras manifest index create "${IMAGE}:${VERSION}" "${children[@]}"
-          # Pre-releases (v1.2.3-rc.1) must not become `latest`, which the
-          # install action uses by default.
-          if [[ "$VERSION" == *-* ]]; then
-            echo "Pre-release ${VERSION}: leaving 'latest' unchanged"
+          # Pre-releases (v1.2.3-rc.1) and manual re-publishes must not move
+          # `latest`, which the install action uses by default.
+          if [[ "$VERSION" == *-* || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "${VERSION}: leaving 'latest' unchanged"
           else
             oras tag "${IMAGE}:${VERSION}" latest
           fi
