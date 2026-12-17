@@ -6,8 +6,11 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gemaraproj/go-gemara/bundle"
@@ -28,6 +31,54 @@ func TestCat_Source_SingleFile(t *testing.T) {
 	require.Equal(t, policyYAML, out, "cat must emit the artifact content verbatim")
 	require.NotContains(t, out, "bundle-version", "cat must not emit bundle.json content")
 	require.NotContains(t, out, "provenance", "cat must not emit provenance")
+}
+
+func TestCat_DefaultVersion_ResolvesLatestFromHub(t *testing.T) {
+	root := newRootCmd()
+	cat, _, err := root.Find([]string{"cat"})
+	require.NoError(t, err)
+	versionFlag := cat.Flags().Lookup(flagVersion)
+	require.NotNil(t, versionFlag)
+	require.Equal(t, latestArtifactVersion, versionFlag.DefValue)
+
+	const latest = "2.0.0"
+	requests := make(chan string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.URL.Path
+		if r.URL.Path != "/v1/catalogs/acme/controls" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"namespace":"acme","catalog_id":"controls","latest_version":"2.0.0","releases":[]}`)
+	}))
+	defer srv.Close()
+
+	got, err := resolveLatestArtifactVersion(context.Background(), srv.URL, "acme/controls")
+	require.NoError(t, err)
+	require.Equal(t, latest, got)
+	require.Equal(t, "/v1/catalogs/acme/controls", <-requests)
+
+	// Exercise the command with no --version: it must use the default and
+	// resolve it from the hub before continuing to registry discovery.
+	isolatedWorkdir(t)
+	_, err = runRootExpectErr(t, "cat", "--url", srv.URL, "--repository", "acme/controls", "--no-cache")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "hub discovery")
+	require.Equal(t, "/v1/catalogs/acme/controls", <-requests)
+	require.Equal(t, "/.well-known/grc-store-configuration", <-requests)
+}
+
+func TestCat_NoTarget_GivesRepositoryOrSourceGuidance(t *testing.T) {
+	for _, args := range [][]string{{"cat"}, {"cat", "--version", "1.2.3"}} {
+		t.Run(strings.Join(args, "-"), func(t *testing.T) {
+			isolatedWorkdir(t)
+			_, err := runRootExpectErr(t, args...)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "--repository <namespace>/<id>")
+			require.Contains(t, err.Error(), "https://hub.grc.store")
+			require.Contains(t, err.Error(), "--source <directory>")
+		})
+	}
 }
 
 // TestCat_CacheHit_Offline proves cat is served from the cache with no network,
@@ -157,11 +208,12 @@ func TestCat_ImportsNoteEndToEnd(t *testing.T) {
 	require.NotContains(t, stdout, "id: dep", "import content must not leak onto stdout")
 }
 
-func TestCat_MissingVersion_Errors(t *testing.T) {
+func TestCat_LocalDefaultLatest_ErrorsWithTagGuidance(t *testing.T) {
 	workdir := isolatedWorkdir(t)
 	_, err := runRootExpectErr(t, "cat", "--source", filepath.Join(workdir, "x"))
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "--version is required")
+	require.Contains(t, err.Error(), "local OCI layouts do not resolve the remote latest version")
+	require.Contains(t, err.Error(), "pass --version with a tag present in the layout")
 }
 
 func TestCatBundle_SingleFileVerbatim(t *testing.T) {

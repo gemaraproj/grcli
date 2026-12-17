@@ -68,8 +68,10 @@ followed.
 
 The first pull of a version is cached. Later `cat`/`unpack` of the same
 version (or a reference to it) reads from the cache with no network for the
-content. `unpack` still goes to the network to verify; add `--no-verify` for
-a fully offline read of content you already trust.
+content. Pass an explicit `--version` for offline reads; `latest` (the
+default for `cat`) contacts the hub first to resolve the current version.
+`unpack` still goes to the network to verify; add `--no-verify` for a fully
+offline read of content you already trust.
 
 - `--no-cache` skips the cache for one run.
 - `cache-enabled: false` in the config file turns it off.

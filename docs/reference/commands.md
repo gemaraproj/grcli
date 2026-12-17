@@ -216,7 +216,7 @@ Scope: **Hub protocol** with `--url`; **General** with `--source`.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--version` | (required) | Version (tag). |
+| `--version` | (required) | Version (tag). Pass `latest` to resolve the hub's latest published version for remote repositories. |
 | `--repository` | (required with `--url`) | `<ns>/<id>`. |
 | `--url` | `https://hub.grc.store` | Hub. Ignored when `--source` is given and `--url` is not. |
 | `--source` | (none) | OCI image layout directory. Exclusive with an explicit `--url`. |
@@ -258,7 +258,7 @@ Reference resolution adds lines such as `  - skip [reference] <url>: <reason>`,
 ## cat
 
 ```
-grcli cat --repository <ns>/<id> --version <v> [--file <name>]
+grcli cat --repository <ns>/<id> [--version <v>] [--file <name>]
 grcli cat --source <layout-dir> --version <v> [--file <name>]
 ```
 
@@ -266,7 +266,8 @@ Scope: as `unpack`.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--version`, `--repository`, `--url`, `--source`, `--no-cache` | | As for `unpack`. |
+| `--version` | `latest` | Artifact version to print. Defaults to `latest` (resolved via the hub) for remote repositories; pass an explicit tag with `--source`. |
+| `--repository`, `--url`, `--source`, `--no-cache` | | As for `unpack`. |
 | `--file` | (none) | Fail unless the artifact's file name is this. Read from the command line only, never from env or config. |
 
 Writes the artifact's bytes to stdout, unchanged. Never writes

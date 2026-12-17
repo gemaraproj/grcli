@@ -7,6 +7,11 @@ change bumps the minor version.
 
 ### Changed
 
+- `cat` defaults `--version` to `latest` (resolving the hub's latest published
+  version for remote repositories). Both `cat` and `unpack` now resolve
+  `--version latest` against remote hubs, validate `--repository` as
+  `<namespace>/<catalog-id>`, and report a single guidance message pointing to
+  `--repository` or `--source` when no target is provided.
 - **Breaking:** `publish` pushes every bundle and its signature to the staging
   repository `staging/<namespace>/<name>` and then syncs `<namespace>/<name>`
   (the `staging` package of grc-store-protocol v0.28.1 names the repository). There is no fallback to pushing
