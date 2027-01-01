@@ -13,14 +13,14 @@ Scope: **Hub protocol**. All paths are relative to `--url`.
 |---|---|---|---|
 | `GET /.well-known/grc-store-configuration` | every hub command except `versions`; `cat`/`unpack` only on a cache miss or to verify | none | `registry_url` (required), `oidc_issuer`, `oidc_cli_client_id`, `ci_audience`. Cached per URL for the life of the process. 10 s timeout. |
 | `GET /v2/token?scope=repository:<repo>:<actions>` | `publish` (pull,push), `verify`/`unpack`/`cat` (pull) | Bearer for push; none for pull | `token` or `access_token` from the response. 10 s timeout. |
-| `GET /v1/catalogs/<ns>/<id>/versions/<v>` | `publish` pre-flight | none | Status only: `200` taken, `404` free, `410` yanked. |
+| `GET /v1/catalogs/<ns>/<id>/versions/<v>` | `publish` pre-flight | Bearer | Status only: `200` taken, `404` free, `410` yanked. |
 | `GET /v1/catalogs/<ns>/<id>` | `versions`, zero-flag `verify`/`unpack`, reference licence lookup | none | `latest_version`, `releases[]` (`version`, `manifest_digest`, `pushed_at`, `license`), `signer_identity`. |
 | `POST /v1/bundles/sync` | `publish` | Bearer (required) | Request `{"repository": "<ns>/<id>", "tag": "<v>"}`; response `repository`, `tag`, `artifact_count`, `new_count`, `types`. Errors are `{"error": "<code>", "detail": "…"}`. |
 
 Hub calls other than discovery and `/v2/token` time out after 3 minutes,
 above the hub's 120-second sync deadline.
 
-Read calls (`/v2/token` for pull, `/v1/catalogs/…`) are always anonymous,
+Other read calls (`/v2/token` for pull, `/v1/catalogs/<ns>/<id>`) are always anonymous,
 even after `grcli login`. See
 [known gaps](../explanation/known-gaps.md#reads-are-always-anonymous).
 

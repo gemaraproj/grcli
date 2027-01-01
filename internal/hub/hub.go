@@ -66,11 +66,12 @@ const (
 )
 
 // VersionExists checks whether a version coordinate is already published,
-// via GET /v1/catalogs/{ns}/{id}/versions/{version}. Reads are public, so
-// no token is required. Used by `grcli publish` as a pre-flight so it
-// halts BEFORE packing/pushing when the version is taken (versions are
-// immutable — the registry write would otherwise clobber the existing
-// bytes before the hub's sync-time guard could reject it).
+// via GET /v1/catalogs/{ns}/{id}/versions/{version}. It sends the client's
+// token when there is one, since a hub can require sign-in for reads. Used
+// by `grcli publish` as a pre-flight so it halts BEFORE packing/pushing when
+// the version is taken (versions are immutable — the registry write would
+// otherwise clobber the existing bytes before the hub's sync-time guard
+// could reject it).
 func (c *Client) VersionExists(ctx context.Context, namespace, catalogID, version string) (VersionStatus, error) {
 	if c.BaseURL == "" {
 		return VersionAbsent, errors.New("hub base URL is required")
@@ -85,6 +86,9 @@ func (c *Client) VersionExists(ctx context.Context, namespace, catalogID, versio
 		return VersionAbsent, err
 	}
 	req.Header.Set("Accept", "application/json")
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
