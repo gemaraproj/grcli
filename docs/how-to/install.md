@@ -10,7 +10,9 @@ grcli ships as a signed, multi-platform OCI artifact at
 
 The release workflow signs each image keylessly. Resolve the tag to a digest
 once, verify that digest with cosign, then pull and install the same digest,
-so the bytes you install are the bytes you verified:
+so the bytes you install are the bytes you verified. This needs cosign v3 or
+later: releases from v0.8.3 on are signed with cosign v3, which stores the
+signature as an OCI referrer that cosign v2 does not find.
 
 ```sh
 ref="ghcr.io/gemaraproj/grcli@$(oras resolve ghcr.io/gemaraproj/grcli:<tag>)"
@@ -39,8 +41,8 @@ Either pull it yourself:
 ```
 
 or use the composite action in this repository, which picks the platform from
-the runner and can verify first (needs cosign on the runner for
-`verify: "true"`):
+the runner and can verify first (needs cosign v3 or later on the runner for
+`verify: "true"`, for example from `sigstore/cosign-installer` v4 or later):
 
 ```yaml
 - uses: gemaraproj/grcli/.github/actions/install@<ref>

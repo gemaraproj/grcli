@@ -12,8 +12,8 @@ inputs:
     default: latest
   verify:
     description: >-
-      Verify the cosign signature before installing. Requires cosign on
-      PATH (e.g. a prior sigstore/cosign-installer step). Default false.
+      Verify the cosign signature before installing. Requires cosign v3 or
+      later on PATH (e.g. a prior sigstore/cosign-installer v4 step). Default false.
     required: false
     default: "false"
 

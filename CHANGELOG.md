@@ -11,6 +11,12 @@ change bumps the minor version.
   hub that requires sign-in for reads. Without a credential, `publish` now
   stops at that check instead of at the push.
 
+### Changed
+
+- Release images are signed with cosign v3, which stores the signature as an
+  OCI referrer. Verifying a release from v0.8.3 on needs cosign v3 or later;
+  cosign v2 does not find the signature.
+
 ### Security
 
 - Built with Go 1.27.5 for the latest standard-library fixes.
