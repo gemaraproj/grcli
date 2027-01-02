@@ -1,0 +1,99 @@
+# Manual smoke test of grcli's keyless publish path against a real hub.
+#
+# Run it before tagging a release that touches signing or publishing:
+# tag a release candidate first (vX.Y.Z-rc.N), run this with that tag,
+# and tag the release only if it passes. It installs the given grcli
+# release from GHCR, publishes testdata/smoke/evaluation-log.yaml with a
+# unique version, then verifies the signature twice: once against the
+# identity the hub pinned at ingest, and once against this workflow's
+# identity, which skips the hub lookup.
+#
+# Prerequisite (one-time, by a hub admin, not in this repo): register
+# gemaraproj/grcli as a trusted CI publisher for the grcli-smoke namespace
+# on each hub this workflow targets. Without it the hub returns 403.
+
+name: Publish smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      grcli-version:
+        description: "grcli release tag to test (e.g. v0.8.2-rc.1)"
+        required: true
+        type: string
+      hub-url:
+        description: "grc.store hub to publish to"
+        required: true
+        type: choice
+        default: "https://hub.preview.grc.store"
+        options:
+          - "https://hub.preview.grc.store"
+          - "https://hub.grc.store"
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # Clone the repository for the fixture
+      id-token: write # Hub auth and keyless signing through the workflow OIDC token
+    env:
+      GRCLI_VERSION: ${{ inputs.grcli-version }}
+      HUB_URL: ${{ inputs.hub-url }}
+      REPOSITORY: grcli-smoke/publish-smoke
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # v2: https://github.com/oras-project/setup-oras/releases/tag/v2.0.0
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965
+        with:
+          version: 1.3.0
+
+      - name: Install grcli ${{ inputs.grcli-version }}
+        run: |
+          set -euo pipefail
+          oras pull "ghcr.io/gemaraproj/grcli:${GRCLI_VERSION}" --platform linux/amd64
+          sudo install grcli /usr/local/bin/grcli
+          grcli --version
+
+      - name: Validate the fixture
+        run: grcli validate -f testdata/smoke/evaluation-log.yaml
+
+      # Published versions are immutable, so every run and re-run gets its own.
+      - name: Publish the fixture
+        run: |
+          set -euo pipefail
+          version="0.0.0-smoke.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+          echo "SMOKE_VERSION=${version}" >> "$GITHUB_ENV"
+          grcli publish -f testdata/smoke/evaluation-log.yaml \
+            --license Apache-2.0 \
+            --version "${version}" \
+            --url "${HUB_URL}"
+
+      - name: Verify against the identity the hub pinned
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if grcli verify --url "${HUB_URL}" \
+              --repository "${REPOSITORY}" --version "${SMOKE_VERSION}"; then
+              exit 0
+            fi
+            echo "verify attempt ${attempt} failed, retrying in 15s"
+            sleep 15
+          done
+          exit 1
+
+      - name: Verify against this workflow's identity
+        run: |
+          set -euo pipefail
+          identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/publish-smoke.yaml@${GITHUB_REF}"
+          grcli verify --url "${HUB_URL}" \
+            --repository "${REPOSITORY}" --version "${SMOKE_VERSION}" \
+            --certificate-identity "${identity}"
