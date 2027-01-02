@@ -14,6 +14,8 @@ Binaries are published as a public, signed, multi-platform OCI artifact
 at `ghcr.io/gemaraproj/grcli` (linux, macOS, and Windows on amd64 and
 arm64). Pulling needs no token. You need [`oras`](https://oras.land) ≥
 1.3 on `PATH`.
+Each release tag also gets a [GitHub Release](https://github.com/gemaraproj/grcli/releases)
+with its notes; the binaries stay on GHCR.
 
 ```sh
 # platforms: linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64

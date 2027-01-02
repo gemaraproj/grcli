@@ -9,6 +9,10 @@ name: release
 #
 # Native macOS binaries ride along because these are raw OCI artifacts,
 # not container images (images can't carry darwin binaries).
+#
+# After the artifact is published and signed, the github-release job creates
+# a GitHub Release for the tag with generated notes. The binaries stay on
+# GHCR; the release carries no assets.
 
 on:
   push:
@@ -20,10 +24,8 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
-  packages: write   # push the OCI artifact to GHCR
-  id-token: write   # cosign keyless signing (Sigstore via GitHub OIDC)
+# Deny by default; each job declares what it needs.
+permissions: {}
 
 env:
   REGISTRY: ghcr.io
@@ -34,6 +36,10 @@ jobs:
     # Manual runs only from main, so an unreviewed branch can't sign a release.
     if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read    # check out the tag
+      packages: write   # push the OCI artifact to GHCR
+      id-token: write   # cosign keyless signing (Sigstore via GitHub OIDC)
     steps:
       # Fail before checkout, signing or pushing if the requested tag is not a
       # plain semver tag. The input is read from env, never inlined in `run`.
@@ -133,3 +139,41 @@ jobs:
       # (version and, for releases, latest) that points at it.
       - name: Sign the index (keyless)
         run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
+
+  # Create a GitHub Release for the tag once its artifact is on GHCR. Only
+  # this job can write to the repository, and it runs no repository code.
+  github-release:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release
+    steps:
+      - uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
+        with:
+          egress-policy: audit
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          # A manual re-publish can reach a tag that already has a release.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "${TAG}: GitHub Release already exists; skipping"
+            exit 0
+          fi
+
+          blob="https://github.com/${GH_REPO}/blob/${TAG}"
+          notes="What changed: [CHANGELOG.md](${blob}/CHANGELOG.md). The binaries are on GHCR as \`ghcr.io/${GH_REPO}:${TAG}\`, not attached here; see [Install or Upgrade](${blob}/README.md#install-or-upgrade) for the install and verify commands."
+
+          args=(--verify-tag --generate-notes --title "$TAG" --notes "$notes")
+          # Mirror the GHCR rule for `latest`: pre-releases and manual
+          # re-publishes must not become the Latest release.
+          if [[ "$TAG" == *-* ]]; then
+            args+=(--prerelease)
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            args+=(--latest=false)
+          fi
+          gh release create "$TAG" "${args[@]}"

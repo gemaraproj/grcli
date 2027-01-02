@@ -6,6 +6,8 @@ go 1.26.10
 retract (
 	[v0.4.0, v0.7.0]
 	v0.3.0
+	// Pre-release of older code than v0.8.0; use v0.8.0 or later.
+	v0.3.0-rc.1
 	[v0.2.1, v0.2.3]
 	[v0.1.1, v0.1.2]
 )
