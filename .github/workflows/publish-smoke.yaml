@@ -55,6 +55,10 @@ jobs:
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965
         with:
           version: 1.3.0
+      # grcli validate shells out to cue. Same pin as ci.yml.
+      - uses: cue-lang/setup-cue@b0e30e540a2dae47304ebf16586a5b2db023b61c # v2.0.0
+        with:
+          version: v0.17.1
 
       - name: Install grcli ${{ inputs.grcli-version }}
         run: |
