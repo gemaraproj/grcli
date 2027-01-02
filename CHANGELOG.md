@@ -3,7 +3,22 @@
 Notable changes to `grcli`. This project is pre-1.0; while on `v0.x`, a breaking
 change bumps the minor version.
 
-## [0.8.0] - 2026-12-12
+## Unreleased
+
+### Fixed
+
+- `publish` sends its hub credential with the version check, so it works on a
+  hub that requires sign-in for reads. Without a credential, `publish` now
+  stops at that check instead of at the push.
+
+### Other
+
+- v0.3.0-rc.1 is retracted. It is older code than 0.8.0 but was tagged after
+  it, so GHCR `latest` pointed at it until this release.
+- Each release tag also gets a GitHub Release with generated notes. The
+  binaries stay on GHCR.
+
+## [0.8.0] - 2026-12-20
 
 The version jumps from 0.2.0 to 0.8.0 because this module path also carries
 tags from an unrelated history from before the move to `gemaraproj`, the
