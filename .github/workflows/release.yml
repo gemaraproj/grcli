@@ -67,7 +67,7 @@ jobs:
       # oras >= 1.3 is required for --artifact-platform and
       # `oras manifest index create`.
       # v2: https://github.com/oras-project/setup-oras/releases/tag/v2.0.0
-      - uses: oras-project/setup-oras@38de303aac69abb66f3e6255b7198bff35f323e3
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965
         with:
           version: 1.3.0
 
@@ -148,7 +148,7 @@ jobs:
     permissions:
       contents: write   # create the GitHub Release
     steps:
-      - uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
