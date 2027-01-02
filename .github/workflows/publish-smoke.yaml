@@ -3,7 +3,7 @@
 # Run it before tagging a release that touches signing or publishing:
 # tag a release candidate first (vX.Y.Z-rc.N), run this with that tag,
 # and tag the release only if it passes. It installs the given grcli
-# release from GHCR, publishes testdata/smoke/evaluation-log.yaml with a
+# release from GHCR, publishes testdata/smoke/control-catalog.yaml with a
 # unique version, then verifies the signature twice: once against the
 # identity the hub pinned at ingest, and once against this workflow's
 # identity, which skips the hub lookup.
@@ -68,7 +68,7 @@ jobs:
           grcli --version
 
       - name: Validate the fixture
-        run: grcli validate -f testdata/smoke/evaluation-log.yaml
+        run: grcli validate -f testdata/smoke/control-catalog.yaml
 
       # Published versions are immutable, so every run and re-run gets its own.
       - name: Publish the fixture
@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           version="0.0.0-smoke.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
           echo "SMOKE_VERSION=${version}" >> "$GITHUB_ENV"
-          grcli publish -f testdata/smoke/evaluation-log.yaml \
+          grcli publish -f testdata/smoke/control-catalog.yaml \
             --license Apache-2.0 \
             --version "${version}" \
             --url "${HUB_URL}"

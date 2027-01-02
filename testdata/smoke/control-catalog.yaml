@@ -1,0 +1,35 @@
+# Fixture for .github/workflows/publish-smoke.yaml. It lands at
+# grcli-smoke/publish-smoke on the hub. The workflow stamps a unique
+# version on each run, so this file carries none. It is a ControlCatalog
+# because the hub only accepts an EvaluationLog from the verified owner
+# of its target.
+metadata:
+  id: publish-smoke
+  type: ControlCatalog
+  gemara-version: v1.5.0
+  description: Fixture the publish smoke test signs and pushes to a hub. Not a real catalog.
+  author:
+    id: grcli-smoke
+    name: grcli smoke test
+    type: Software
+    uri: https://github.com/gemaraproj/grcli
+  applicability-groups:
+    - id: smoke
+      title: Smoke test
+      description: Applies only to the grcli publish smoke test.
+title: grcli publish smoke test
+groups:
+  - id: smoke
+    title: Smoke
+    description: Controls used only by the smoke test.
+controls:
+  - id: SMOKE-01
+    title: Smoke check
+    objective: Prove that grcli can sign and publish a bundle from CI.
+    group: smoke
+    state: Active
+    assessment-requirements:
+      - id: SMOKE-01.01
+        text: The bundle is signed and verifies against the publishing workflow identity.
+        applicability: [smoke]
+        state: Active
