@@ -75,7 +75,7 @@ jobs:
 
       # grcli ships as a public, signed, multi-platform OCI artifact; pulling
       # needs no token. v2: https://github.com/oras-project/setup-oras/releases/tag/v2.0.0
-      - uses: oras-project/setup-oras@38de303aac69abb66f3e6255b7198bff35f323e3
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965
       - name: Install grcli ${{ inputs.grcli-version }}
         env:
           GRCLI_VERSION: ${{ inputs.grcli-version }}
