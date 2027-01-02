@@ -3,9 +3,17 @@
 package cmd
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"github.com/gemaraproj/go-gemara/bundle"
 	"github.com/spf13/viper"
+	"github.com/stretchr/testify/require"
 )
 
 // TestPlanUnpackVerify pins the pre-network gating decision: remote
@@ -44,4 +52,50 @@ func TestUnpackReusesVerifyTrustFlags(t *testing.T) {
 			t.Errorf("unpack is missing the --%s flag", name)
 		}
 	}
+}
+
+func TestUnpack_LatestVersionResolvesConcreteVersion(t *testing.T) {
+	c := tempCache(t)
+	workdir := isolatedWorkdir(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/catalogs/acme/controls" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"namespace":"acme","catalog_id":"controls","latest_version":"2.0.0","releases":[]}`)
+	}))
+	defer srv.Close()
+
+	// resolveBundle must write the resolved concrete version back to viper so
+	// downstream verify and reference-license lookups do not see "latest".
+	v := viper.New()
+	v.Set(flagURL, srv.URL)
+	v.Set(flagRepository, "acme/controls")
+	v.Set(flagVersion, latestArtifactVersion)
+	v.Set(flagNoCache, true)
+	_, _, err := resolveBundle(context.Background(), v, io.Discard)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "hub discovery")
+	require.Equal(t, "2.0.0", v.GetString(flagVersion))
+
+	seed := &bundle.Bundle{
+		Source:   bundle.File{Name: "controls.yaml", Data: []byte("id: from-latest\n")},
+		Manifest: bundle.Manifest{BundleVersion: "1", GemaraVersion: "0.5.0"},
+		Etag:     "sha256:abc",
+	}
+	putBundle(c, hostOf(srv.URL), "acme", "controls", "2.0.0", seed, io.Discard)
+	if _, found, _ := c.Get(hostOf(srv.URL), "acme", "controls", "2.0.0"); !found {
+		t.Skip("host:port cache directory names are not supported on this filesystem")
+	}
+
+	unpacked := filepath.Join(workdir, "unpacked")
+	out := runRoot(t, "unpack", "--url", srv.URL, "--repository", "acme/controls",
+		"--version", "latest", "--no-verify", "--output", unpacked)
+	require.Contains(t, out, "acme/controls:2.0.0")
+	require.NotContains(t, out, ":latest")
+
+	got, err := os.ReadFile(filepath.Join(unpacked, "controls.yaml"))
+	require.NoError(t, err)
+	require.Equal(t, "id: from-latest\n", string(got))
 }

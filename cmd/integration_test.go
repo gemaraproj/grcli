@@ -255,14 +255,12 @@ func TestUnpack_FlagValidation(t *testing.T) {
 		wantSub string
 	}{
 		{
-			// Pass --url="" to defeat the bake-in default — otherwise
-			// the default would be a valid source and this test's
-			// premise ("no source set") wouldn't be reachable. The
-			// branch still exists for users who explicitly opt out of
-			// the default.
+			// Pass --url="" to exercise the guidance when neither a
+			// repository nor local source is configured and there is no
+			// configured hub URL to include in the message.
 			name:    "no-source-or-url",
 			args:    []string{"unpack", "--version", "1.0.0", "--url", ""},
-			wantSub: "either --source or --url is required",
+			wantSub: "set --repository <namespace>/<id>",
 		},
 		{
 			name:    "both-source-and-url",
@@ -274,7 +272,17 @@ func TestUnpack_FlagValidation(t *testing.T) {
 			// hub round-trip, so this never dials the host.
 			name:    "url-without-repository",
 			args:    []string{"unpack", "--version", "1.0.0", "--url", "https://hub.example"},
-			wantSub: "--repository is required when --url is set",
+			wantSub: "https://hub.example",
+		},
+		{
+			name:    "repository-without-url",
+			args:    []string{"unpack", "--version", "1.0.0", "--url", "", "--repository", "acme/controls"},
+			wantSub: "--url is required with --repository",
+		},
+		{
+			name:    "both-source-and-repository",
+			args:    []string{"unpack", "--version", "1.0.0", "--source", "/tmp/x", "--repository", "acme/controls"},
+			wantSub: "--source and --repository are mutually exclusive",
 		},
 		{
 			name:    "missing-version",

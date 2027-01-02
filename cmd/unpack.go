@@ -154,6 +154,7 @@ func runUnpack(cmd *cobra.Command, v *viper.Viper) error {
 	if err != nil {
 		return err
 	}
+	version = v.GetString(flagVersion)
 
 	// Verify the signature BEFORE writing anything. Fail closed:
 	// a rejected artifact returns here, so os.MkdirAll/writeBundle never run
