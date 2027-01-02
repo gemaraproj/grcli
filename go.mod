@@ -13,8 +13,8 @@ retract (
 )
 
 require (
-	github.com/gemaraproj/go-gemara v0.9.2
-	github.com/gemaraproj/grc-store-clientkit v0.1.1
+	github.com/gemaraproj/go-gemara v0.13.0
+	github.com/gemaraproj/grc-store-clientkit v0.3.0
 	github.com/opencontainers/go-digest v1.0.0
 	github.com/opencontainers/image-spec v1.1.1
 	github.com/revanite-io/grc-store-protocol v0.28.1
@@ -24,7 +24,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/mod v0.44.0
-	oras.land/oras-go/v2 v2.6.2
+	oras.land/oras-go/v2 v2.7.0
 	sigs.k8s.io/yaml v1.6.0
 )
 
