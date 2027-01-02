@@ -36,7 +36,9 @@ In GitHub Actions:
 Pin a release tag (`:<release>`) instead of `latest` for reproducible
 installs. To publish to a hub past the staging cutover, `<release>` must be a
 grcli release that pushes to staging; no published image does yet (see
-[known gaps](docs/explanation/known-gaps.md#no-release-carries-the-staging-change)). To verify the signature before installing:
+[known gaps](docs/explanation/known-gaps.md#no-release-carries-the-staging-change)).
+To verify the signature before installing (needs cosign v3 or later;
+releases from v0.8.3 on store the signature where cosign v2 does not look):
 
 ```sh
 cosign verify ghcr.io/gemaraproj/grcli:latest \
