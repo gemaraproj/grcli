@@ -283,6 +283,49 @@ func TestResolveBearerToken(t *testing.T) {
 	})
 }
 
+// A hub that requires sign-in for reads answers an anonymous version check
+// with 401, so the check must carry the publish credential.
+func TestCheckVersionAvailable_HubRequiresSignIn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("Authorization") != "Bearer tok":
+			w.WriteHeader(http.StatusUnauthorized)
+		case strings.HasSuffix(r.URL.Path, "/versions/1.0.0"):
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	v := viper.New()
+	v.Set(flagURL, srv.URL)
+	v.Set(flagToken, "tok")
+
+	require.NoError(t, checkVersionAvailable(context.Background(), v, "ns/id", "1.1.0"))
+	require.ErrorContains(t, checkVersionAvailable(context.Background(), v, "ns/id", "1.0.0"), "already exists")
+}
+
+// Without a credential the publish cannot finish, so it stops here with the
+// login hint and never asks the hub.
+func TestCheckVersionAvailable_NoToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/versions/") {
+			t.Error("the hub was asked without a credential")
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	t.Setenv("GITHUB_ACTIONS", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+
+	v := viper.New()
+	v.Set(flagURL, srv.URL)
+
+	var noToken *auth.ErrNoToken
+	require.ErrorAs(t, checkVersionAvailable(context.Background(), v, "ns/id", "1.0.0"), &noToken)
+}
+
 // grcli registers --token, so a no-token error must name it. From
 // grc-store-clientkit v0.1.1 the flag is listed only when App.TokenFlag is set,
 // and dropping it would silently hide a fix the user can apply.

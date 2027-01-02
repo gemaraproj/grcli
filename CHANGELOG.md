@@ -19,6 +19,12 @@ change bumps the minor version.
   own, and a refused sync shows the hub's error code and says whether to
   publish again.
 
+### Fixed
+
+- `publish` sends its hub credential with the version check, so it works on a
+  hub that requires sign-in for reads. Without a credential, `publish` now
+  stops at that check instead of at the push.
+
 ## [0.1.0] - Unreleased
 
 First release of `grcli` under `github.com/gemaraproj/grcli`, published as a

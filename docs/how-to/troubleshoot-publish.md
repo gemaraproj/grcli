@@ -23,6 +23,7 @@ the shared error catalogue in `grc-store-protocol/apierror`.
 
 | Message | Fix |
 |---|---|
+| `publishing needs a hub login: no token available` | In Actions: check `id-token: write`. Elsewhere: `grcli login`. |
 | `<repo>:<v> already exists — versions are immutable` | Bump the version. |
 | `<repo>:<v> was yanked and cannot be republished` | Bump the version. A yanked version stays taken. |
 
@@ -30,7 +31,6 @@ the shared error catalogue in `grc-store-protocol/apierror`.
 
 | Message | Fix |
 |---|---|
-| `registry push needs a hub login to mint a push token: no token available` | In Actions: check `id-token: write`. Elsewhere: `grcli login`. |
 | `push: the registry refused the push to staging repository staging/<ns>/<id> (401)` | You do not own `<ns>` (or your repo is not its trusted publisher), or the hub predates the staging cutover. |
 | `401 UNAUTHORIZED` at the first blob push, naming `<ns>/<id>` (no `staging/`) | Your grcli predates the staging cutover; the hub no longer accepts pushes to served repositories. Upgrade grcli. |
 

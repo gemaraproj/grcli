@@ -414,7 +414,13 @@ func checkVersionAvailable(ctx context.Context, v *viper.Viper, repository, tag 
 	if !ok || ns == "" || cid == "" || strings.Contains(cid, "/") {
 		return nil
 	}
-	status, err := hub.New(hubBaseURL, "").VersionExists(ctx, ns, cid, tag)
+	// The push and the sync need this credential too, so a missing one
+	// stops the publish here.
+	token, err := resolveBearerToken(ctx, v)
+	if err != nil {
+		return fmt.Errorf("publishing needs a hub login: %w", err)
+	}
+	status, err := hub.New(hubBaseURL, token).VersionExists(ctx, ns, cid, tag)
 	if err != nil {
 		return fmt.Errorf("checking whether %s:%s already exists: %w", repository, tag, err)
 	}

@@ -43,6 +43,26 @@ func TestVersionExists_StatusMapping(t *testing.T) {
 	}
 }
 
+// TestVersionExists_Authorization: a client with a token sends it, since a hub
+// can require sign-in for reads; one without sends no header.
+func TestVersionExists_Authorization(t *testing.T) {
+	for token, want := range map[string]string{"": "", "tok": "Bearer tok"} {
+		var got string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.Header.Get("Authorization")
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		_, err := New(srv.URL, token).VersionExists(context.Background(), "ns", "id", "v1")
+		srv.Close()
+		if err != nil {
+			t.Fatalf("token %q: unexpected error: %v", token, err)
+		}
+		if got != want {
+			t.Errorf("token %q: Authorization = %q, want %q", token, got, want)
+		}
+	}
+}
+
 // TestVersionExists_UnexpectedStatus locks in the unified diagnostic
 // shape (URL + status + body snippet). Before this round, the default
 // branch dropped the body — operators chasing 5xx on the publish
