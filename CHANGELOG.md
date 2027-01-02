@@ -11,6 +11,14 @@ change bumps the minor version.
   hub that requires sign-in for reads. Without a credential, `publish` now
   stops at that check instead of at the push.
 
+### Security
+
+- Built with Go 1.27.5 for the latest standard-library fixes.
+- Bumped go-jose to 4.1.9, OpenTelemetry to 1.48.0 and golang.org/x/net to
+  0.65.0 for known vulnerabilities.
+- Bumped sigstore-go to 1.4.2 and rekor to 1.6.6, which drops the unmaintained
+  golang.org/x/crypto/openpgp package (GO-2026-5932).
+
 ### Other
 
 - v0.3.0-rc.1 is retracted. It is older code than 0.8.0 but was tagged after
